@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Pet - Identificação por Nome</title>
+    <style>
+        * { box-sizing: border-box; }
+        body, html { margin: 0; padding: 0; height: 100%; width: 100%; font-family: 'Segoe UI', sans-serif; background-color: #e5ddd5; }
+
+        /* Container Principal */
+        .chat-container { display: flex; flex-direction: column; height: 100vh; width: 100vw; background: white; }
+
+        /* Cabeçalho */
+        .chat-header { background: #075e54; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .change-name { font-size: 0.8rem; cursor: pointer; text-decoration: underline; opacity: 0.8; }
+
+        /* Área de Mensagens */
+        .chat-messages { 
+            flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; 
+            background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png');
+        }
+
+        /* Bolhas */
+        .message { max-width: 75%; padding: 10px 15px; border-radius: 12px; font-size: 15px; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; }
+        .message b { display: block; font-size: 11px; margin-bottom: 3px; color: #075e54; }
+        .sent { align-self: flex-end; background: #dcf8c6; }
+        .received { align-self: flex-start; background: white; }
+
+        /* Input */
+        .chat-input-area { padding: 15px; background: #f0f0f0; display: flex; gap: 10px; }
+        #userInput { flex: 1; padding: 12px 20px; border-radius: 25px; border: 1px solid #ddd; outline: none; font-size: 16px; }
+        .btn-send { background: #075e54; color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <span id="displayUserName">Chat Pet</span>
+            <span class="change-name" onclick="changeName()">Trocar Nome</span>
+        </div>
+        
+        <div class="chat-messages" id="chatBox"></div>
+
+        <form class="chat-input-area" id="chatForm">
+            <input type="text" id="userInput" placeholder="Digite sua mensagem..." autocomplete="off">
+            <button type="submit" class="btn-send">➤</button>
+        </form>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyApCo79n0B3cxLNGsTS_Iv3xopS-qkPsm0",
+            authDomain: "clientes-cadeirinhas-pet.firebaseapp.com",
+            projectId: "clientes-cadeirinhas-pet",
+            storageBucket: "clientes-cadeirinhas-pet.firebasestorage.app",
+            messagingSenderId: "710012757436",
+            appId: "1:710012757436:web:add3e2d3c337dde7a337b9",
+            measurementId: "G-QK731E65ML"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const messagesCol = collection(db, "mensagens");
+
+        const chatBox = document.getElementById('chatBox');
+        const displayUserName = document.getElementById('displayUserName');
+        let userName = localStorage.getItem('chat_username');
+
+        // 1. Verificar se o usuário já tem um nome salvo
+        function checkUser() {
+            if (!userName) {
+                userName = prompt("Qual é o seu nome?");
+                if (!userName || userName.trim() === "") userName = "Visitante";
+                localStorage.setItem('chat_username', userName);
+            }
+            displayUserName.innerText = "Olá, " + userName;
+        }
+
+        window.changeName = () => {
+            const newName = prompt("Digite o novo nome:");
+            if (newName) {
+                userName = newName;
+                localStorage.setItem('chat_username', userName);
+                displayUserName.innerText = "Olá, " + userName;
+            }
+        };
+
+        checkUser();
+
+        // 2. Enviar Mensagem
+        document.getElementById('chatForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+
+            if (text !== "") {
+                await addDoc(messagesCol, {
+                    nome: userName,
+                    texto: text,
+                    timestamp: serverTimestamp()
+                });
+                input.value = "";
+            }
+        };
+
+        // 3. Ouvir mensagens em tempo real
+        const q = query(messagesCol, orderBy("timestamp", "asc"));
+        onSnapshot(q, (snapshot) => {
+            chatBox.innerHTML = "";
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                const isMine = data.nome === userName;
+                
+                const div = document.createElement('div');
+                div.className = `message ${isMine ? 'sent' : 'received'}`;
+                div.innerHTML = `<b>${data.nome}</b>${data.texto}`;
+                chatBox.appendChild(div);
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+    </script>
+</body>
+</html>
